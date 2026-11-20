@@ -1,0 +1,235 @@
+import { useCallback, useEffect, useState } from 'react';
+import axios from 'axios';
+import Register from './register';
+import { Welcome } from './dashboard';
+import {
+  Link,
+  Navigate,
+  Route,
+  Routes,
+  useNavigate,
+} from 'react-router-dom';
+
+function RequireAuth({ children, authStatus }) {
+  if (authStatus !== 'authenticated') {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+}
+
+function GuestOnly({ children, authStatus }) {
+  if (authStatus === 'authenticated') {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return children;
+}
+
+async function getSessionUser() {
+  const { data } = await axios.get('/api/session');
+  return data.user;
+}
+
+function Login({ onLogin }) {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const isLoginDisabled = !email.trim() || !password.trim();
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setIsSubmitting(true);
+
+    try {
+      const { data: result } = await axios.post('/api/login', {
+        email: email.trim(),
+        password,
+      });
+
+      onLogin(result.user);
+      navigate('/dashboard', { replace: true });
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+        'Unable to connect to the server. Please try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-sky-100 px-4">
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-xl rounded-xl bg-sky-600 p-10 shadow-lg sm:p-12"
+        style={{ fontFamily: 'Roboto, sans-serif' }}
+      >
+        <h1 className="mb-8 text-center text-4xl font-bold text-white">Welcome to BluePearl</h1>
+
+        <div className="mb-6 flex flex-col gap-2">
+          <label htmlFor="email" className="text-base font-medium text-white">Email:</label>
+          <input
+            id="email"
+            type="email"
+            placeholder="user@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className="rounded-md border border-gray-300 bg-white px-4 py-3 text-base text-gray-800 outline-none placeholder:text-gray-400 focus:border-blue-400"
+          />
+        </div>
+
+        <div className="mb-6 flex flex-col gap-2">
+          <label htmlFor="password" className="text-base font-medium text-white">Password:</label>
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              className="w-full rounded-md border border-gray-300 bg-white px-4 py-3 pr-20 text-base text-gray-800 outline-none placeholder:text-gray-400 focus:border-blue-400"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-sm font-medium text-gray-700 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600"
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          </div>
+        </div>
+
+        <div className="mb-8 flex items-center justify-between gap-3 text-base text-white">
+          <button type="button" className="transition hover:underline">Forgot password</button>
+          <Link to="/register" className="transition hover:underline">Create new account</Link>
+        </div>
+        {error && <p role="alert" className="mb-4 text-center text-red-100">{error}</p>}
+        <button
+          type="submit"
+          disabled={isLoginDisabled || isSubmitting}
+          className="w-full rounded-md bg-blue-900 px-4 py-4 text-lg font-semibold text-white transition duration-150 ease-in-out hover:bg-blue-800 active:opacity-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-900"
+        >
+          {isSubmitting ? 'Logging in...' : 'Login'}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function App() {
+  const [authStatus, setAuthStatus] = useState('loading');
+  const [user, setUser] = useState(null);
+  const [authError, setAuthError] = useState('');
+
+  const handleSessionError = useCallback((requestError) => {
+    if (requestError.response?.status === 401) {
+      localStorage.removeItem('email');
+      localStorage.removeItem('token');
+      setAuthError('');
+      setUser(null);
+      setAuthStatus('unauthenticated');
+      return;
+    }
+
+    setAuthError('Unable to verify your session. Please try again.');
+    setAuthStatus('error');
+  }, []);
+
+  const checkSession = useCallback(async () => {
+    try {
+      const currentUser = await getSessionUser();
+      setAuthError('');
+      setUser(currentUser);
+      setAuthStatus('authenticated');
+    } catch (requestError) {
+      handleSessionError(requestError);
+    }
+  }, [handleSessionError]);
+
+  const retrySessionCheck = useCallback(() => {
+    setAuthStatus('loading');
+    checkSession();
+  }, [checkSession]);
+
+  useEffect(() => {
+    let isCurrent = true;
+
+    getSessionUser()
+      .then((currentUser) => {
+        if (!isCurrent) return;
+        setAuthError('');
+        setUser(currentUser);
+        setAuthStatus('authenticated');
+      })
+      .catch((requestError) => {
+        if (isCurrent) handleSessionError(requestError);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [handleSessionError]);
+
+  if (authStatus === 'loading') {
+    return <p role="status">Checking your session...</p>;
+  }
+
+  if (authStatus === 'error') {
+    return (
+      <main>
+        <p role="alert">{authError}</p>
+        <button type="button" onClick={retrySessionCheck}>Try again</button>
+      </main>
+    );
+  }
+
+  return (
+    <Routes>
+      <Route
+        path="/"
+        element={(
+          <GuestOnly authStatus={authStatus}>
+            <Login onLogin={(authenticatedUser) => {
+              setUser(authenticatedUser);
+              setAuthStatus('authenticated');
+            }} />
+          </GuestOnly>
+        )}
+      />
+      <Route
+        path="/register"
+        element={(
+          <GuestOnly authStatus={authStatus}>
+            <Register />
+          </GuestOnly>
+        )}
+      />
+      <Route
+        path="/dashboard"
+        element={(
+          <RequireAuth authStatus={authStatus}>
+            <Welcome
+              user={user}
+              onLogout={() => {
+                setUser(null);
+                setAuthStatus('unauthenticated');
+              }}
+            />
+          </RequireAuth>
+        )}
+      />
+    </Routes>
+  );
+}
+
+export default App;
