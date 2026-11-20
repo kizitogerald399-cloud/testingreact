@@ -9,7 +9,7 @@ const isProduction = process.env.NODE_ENV === 'production';
 const sessionCookieName = 'bluepearl.sid';
 const sessionSecret = process.env.SESSION_SECRET;
 const sessionCookieOptions = {
-  httpOnly: true,
+  httpOnly:  true,
   secure: isProduction,
   sameSite: 'lax',
   maxAge: 24 * 60 * 60 * 1000,
