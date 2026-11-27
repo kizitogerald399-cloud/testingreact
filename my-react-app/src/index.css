@@ -10,3 +10,33 @@ body {
   min-height: 100vh;
   background: #dbeafe;
 }
+
+.staff-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: rgb(15 23 42 / 45%);
+}
+
+.staff-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 50;
+  display: flex;
+  width: min(38vw, 560px);
+  height: 100vh;
+  height: 100dvh;
+  flex-direction: column;
+  overflow: hidden;
+  background: white;
+  box-shadow: -16px 0 32px rgb(15 23 42 / 16%);
+}
+
+@media (max-width: 899px) {
+  .staff-drawer {
+    width: 100%;
+  }
+}

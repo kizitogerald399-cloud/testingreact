@@ -45,7 +45,7 @@ function Register() {
 
     setIsSubmitting(true);
     try {
-      await axios.post('/api/users', {
+      await axios.post('/api/register', {
           firstname: formData.firstName.trim(),
           lastname: formData.lastName.trim(),
           email: formData.email.trim(),

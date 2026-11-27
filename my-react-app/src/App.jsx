@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import Register from './register';
-import { Welcome } from './dashboard';
+import { DashboardLayout, Welcome } from './dashboard';
+import { StaffDetailsPage, StaffPage } from './staff';
 import {
   Link,
   Navigate,
@@ -215,9 +216,15 @@ function App() {
         )}
       />
       <Route
-        path="/dashboard"
         element={(
           <RequireAuth authStatus={authStatus}>
+            <DashboardLayout />
+          </RequireAuth>
+        )}
+      >
+        <Route
+          path="/dashboard"
+          element={(
             <Welcome
               user={user}
               onLogout={() => {
@@ -225,9 +232,11 @@ function App() {
                 setAuthStatus('unauthenticated');
               }}
             />
-          </RequireAuth>
-        )}
-      />
+          )}
+        />
+        <Route path="/staff" element={<StaffPage />} />
+        <Route path="/staff/:id" element={<StaffDetailsPage />} />
+      </Route>
     </Routes>
   );
 }
