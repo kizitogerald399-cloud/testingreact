@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
-import { isPasswordValid } from './passwordRules';
-import { PasswordValidation } from './passwordvalidation';
+import { isPasswordValid } from '../passwordRules';
+import { PasswordValidation } from '../passwordvalidation';
 
 const inputClassName =
   'w-full rounded-md border border-gray-400 bg-gray-200 px-4 py-3 text-base text-gray-800 outline-none placeholder:text-gray-500 focus:border-sky-300 focus:ring-2 focus:ring-sky-300';

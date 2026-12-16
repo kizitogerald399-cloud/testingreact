@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import Register from './register';
+import Register from './assets/register';
 import { DashboardLayout, Welcome } from './dashboard';
 import { StaffDetailsPage, StaffPage } from './staff';
 import {
