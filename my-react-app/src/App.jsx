@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import axios from 'axios';
+import api from './api';
 import Register from './assets/register';
 import { DashboardLayout, Welcome } from './dashboard';
 import { StaffDetailsPage, StaffPage } from './staff';
@@ -28,7 +28,7 @@ function GuestOnly({ children, authStatus }) {
 }
 
 async function getSessionUser() {
-  const { data } = await axios.get('/api/session');
+  const { data } = await api.get('/api/session');
   return data.user;
 }
 
@@ -47,11 +47,12 @@ function Login({ onLogin }) {
     setIsSubmitting(true);
 
     try {
-      const { data: result } = await axios.post('/api/login', {
+      const { data: result } = await api.post('/api/login', {
         email: email.trim(),
         password,
       });
 
+      localStorage.setItem('token', result.token);
       onLogin(result.user);
       navigate('/dashboard', { replace: true });
     } catch (requestError) {

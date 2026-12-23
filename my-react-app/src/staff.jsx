@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
+import api from './api';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 const initialForm = {
@@ -70,9 +70,9 @@ function StaffForm({ mode, staffMember, onSaved, onCancel }) {
         address: formData.address.trim(),
       };
       const { data: savedStaffMember } = mode === 'edit'
-        ? await axios.put(`/api/staff/${encodeURIComponent(staffMember.id)}`, payload)
-        : await axios.post('/api/staff', payload);
-      onSaved(savedStaffMember);
+        ? await api.put(`/api/staff/${encodeURIComponent(staffMember.id)}`, payload)
+        : await api.post('/api/staff', payload);
+      onSaved(savedStaffMember.staff);
     } catch (requestError) {
       setStatus(
         requestError.response?.data?.message ||
@@ -311,9 +311,9 @@ export function StaffPage() {
   useEffect(() => {
     let isCurrent = true;
 
-    axios.get('/api/staff')
+    api.get('/api/staff')
       .then(({ data }) => {
-        if (isCurrent) setStaff(data);
+        if (isCurrent) setStaff(data.staff);
       })
       .catch((requestError) => {
         if (isCurrent) {
@@ -451,10 +451,10 @@ export function StaffDetailsPage() {
   useEffect(() => {
     let isCurrent = true;
 
-    axios.get('/api/staff')
-      .then(({ data: staff }) => {
+    api.get('/api/staff')
+      .then(({ data }) => {
         if (isCurrent) {
-          const staffMember = staff.find((member) => member.id === id) || null;
+          const staffMember = data.staff.find((member) => String(member.id) === id) || null;
           setDetailResult({
             id,
             staffMember,

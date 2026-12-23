@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import axios from 'axios';
+import api from '../api';
 import { Link, useNavigate } from 'react-router-dom';
 import { isPasswordValid } from '../passwordRules';
 import { PasswordValidation } from '../passwordvalidation';
@@ -45,7 +45,7 @@ function Register() {
 
     setIsSubmitting(true);
     try {
-      await axios.post('/api/register', {
+      await api.post('/api/register', {
           firstname: formData.firstName.trim(),
           lastname: formData.lastName.trim(),
           email: formData.email.trim(),

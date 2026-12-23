@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import axios from 'axios';
+import api from './api';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 
 function ModulesToggleIcon({ isOpen }) {
@@ -187,7 +187,8 @@ export function Welcome({ user, onLogout }) {
     setIsLoggingOut(true);
 
     try {
-      await axios.post('/api/logout');
+      await api.post('/api/logout');
+      localStorage.removeItem('token');
       onLogout();
       navigate('/', { replace: true });
     } catch (requestError) {
