@@ -66,7 +66,7 @@ app.post('/api/register', async (req, res) => {
 
     const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
    const { rows } = await pool.query(
-      'INSERT INTO users (first_name, last_name, email, password) VALUES ($1, $2, $3, $4) RETURNING id, first_name, last_name, email',
+      'INSERT INTO users (first_name, last_name, email, password_hash) VALUES ($1, $2, $3, $4) RETURNING id, first_name, last_name, email',
       [firstName, lastName, normalizedEmail, passwordHash]
     );
 
@@ -130,7 +130,7 @@ app.post('/api/login', async (req, res) => {
     const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
    
      const { rows } = await pool.query(
-      'SELECT id, first_name, last_name, email, password FROM users WHERE email = $1',
+      'SELECT id, first_name, last_name, email, password_hash FROM users WHERE email = $1',
       [normalizedEmail]
     );
     const foundUser = rows[0];
@@ -138,7 +138,7 @@ app.post('/api/login', async (req, res) => {
     if (
       !foundUser ||
       typeof password !== 'string' ||
-      !(await argon2.verify(foundUser.password, password))
+      !(await argon2.verify(foundUser.password_hash, password))
     ) {
       return res.status(401).json({
         success: false,
