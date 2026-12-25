@@ -122,6 +122,35 @@ function handleAvatarUpload(req, res, next) {
   });
 }
 
+const stockItemColumns = [
+  'id',
+  'name',
+  'serial_number',
+  'quantity',
+  'category',
+  'unit_price',
+  'supplier',
+  'location',
+  'notes',
+  'created_at',
+].join(', ');
+
+function normalizeOptionalStockText(value) {
+  if (value === undefined || value === null) return { valid: true, value: null };
+  if (typeof value !== 'string') return { valid: false, value: null };
+  return { valid: true, value: value.trim() || null };
+}
+
+function normalizeStockUnitPrice(value) {
+  if (value === undefined || value === null || value === '') {
+    return { valid: true, value: null };
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    return { valid: false, value: null };
+  }
+  return { valid: true, value };
+}
+
 
 
 // Registration is separate from the authenticated session lifecycle.
@@ -408,6 +437,123 @@ app.delete('/api/profile/avatar', requireAuth, async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Unable to remove avatar.',
+    });
+  }
+});
+
+app.get('/api/stock', requireAuth, async (req, res) => {
+  const searchValue = req.query.search ?? '';
+  const categoryValue = req.query.category ?? '';
+  if (typeof searchValue !== 'string' || typeof categoryValue !== 'string') {
+    return res.status(400).json({
+      success: false,
+      message: 'Search and category filters must be strings.',
+    });
+  }
+
+  const filters = [];
+  const values = [];
+  const search = searchValue.trim();
+  const category = categoryValue.trim();
+  if (search) {
+    values.push(`%${search}%`);
+    const parameter = `$${values.length}`;
+    filters.push(`(
+      name ILIKE ${parameter}
+      OR serial_number ILIKE ${parameter}
+      OR category ILIKE ${parameter}
+      OR supplier ILIKE ${parameter}
+      OR location ILIKE ${parameter}
+    )`);
+  }
+  if (category) {
+    values.push(category);
+    filters.push(`category ILIKE $${values.length}`);
+  }
+
+  try {
+    const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+    const { rows } = await pool.query(
+      `SELECT ${stockItemColumns}
+       FROM public.stock_items
+       ${whereClause}
+       ORDER BY created_at DESC`,
+      values
+    );
+    return res.json({ items: rows });
+  } catch (error) {
+    console.error('Error loading stock items:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to load stock items.',
+    });
+  }
+});
+
+app.post('/api/stock', requireAuth, async (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return res.status(400).json({ success: false, message: 'Provide valid stock item details.' });
+  }
+
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const serialNumber = typeof body.serial_number === 'string' ? body.serial_number.trim() : '';
+  const quantity = body.quantity;
+  if (!name) {
+    return res.status(400).json({ success: false, message: 'Item name is required.' });
+  }
+  if (!serialNumber) {
+    return res.status(400).json({ success: false, message: 'Serial number is required.' });
+  }
+  if (!Number.isInteger(quantity) || quantity < 0) {
+    return res.status(400).json({
+      success: false,
+      message: 'Quantity must be a non-negative integer.',
+    });
+  }
+
+  const category = normalizeOptionalStockText(body.category);
+  const supplier = normalizeOptionalStockText(body.supplier);
+  const location = normalizeOptionalStockText(body.location);
+  const notes = normalizeOptionalStockText(body.notes);
+  const unitPrice = normalizeStockUnitPrice(body.unit_price);
+  if (![category, supplier, location, notes, unitPrice].every((field) => field.valid)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Optional stock details must contain valid values.',
+    });
+  }
+
+  try {
+    const { rows } = await pool.query(
+      `INSERT INTO public.stock_items
+         (name, serial_number, quantity, category, unit_price, supplier, location, notes, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING ${stockItemColumns}`,
+      [
+        name,
+        serialNumber,
+        quantity,
+        category.value,
+        unitPrice.value,
+        supplier.value,
+        location.value,
+        notes.value,
+        req.authenticatedUser.id,
+      ]
+    );
+    return res.status(201).json({ item: rows[0] });
+  } catch (error) {
+    if (error.code === '23505') {
+      return res.status(409).json({
+        success: false,
+        message: 'An item with this serial number already exists.',
+      });
+    }
+    console.error('Error creating stock item:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to create stock item.',
     });
   }
 });

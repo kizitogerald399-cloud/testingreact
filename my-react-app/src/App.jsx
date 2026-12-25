@@ -4,6 +4,7 @@ import Register from './assets/register';
 import { DashboardLayout, EmptyModulePage, Welcome } from './dashboard';
 import ProfilePage from './profile';
 import { StaffDetailsPage, StaffPage } from './staff';
+import StockPage from './stock';
 import {
   Link,
   Navigate,
@@ -252,6 +253,7 @@ function App() {
         <Route path="/selling" element={<EmptyModulePage title="Selling" />} />
         <Route path="/buying" element={<EmptyModulePage title="Buying" />} />
         <Route path="/accounting" element={<EmptyModulePage title="Accounting" />} />
+        <Route path="/stock" element={<StockPage onUnauthorized={handleUnauthorized} />} />
         <Route
           path="/profile"
           element={(

@@ -60,7 +60,7 @@ const modules = [
   { label: 'Buying', icon: '/buying.svg', to: '/buying' },
   { label: 'Staff', icon: '/users.svg', to: '/staff' },
   { label: 'Accounting', icon: '/accounting.svg', to: '/accounting' },
-  { label: 'Stock', icon: '/stock.svg' },
+  { label: 'Stock', icon: '/stock.svg', to: '/stock' },
 ];
 
 export function DashboardLayout({ user }) {
