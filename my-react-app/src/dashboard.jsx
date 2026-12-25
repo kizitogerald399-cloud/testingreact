@@ -89,7 +89,7 @@ export function DashboardLayout({ user }) {
   };
 
   const sidebarClassName = [
-    'fixed left-5 top-[14px] bottom-[14px] z-20 border border-[#e3e8f0] rounded-[30px] bg-white p-[18px_12px] text-[#4b5b73] shadow-[0_8px_24px_rgba(30,50,80,0.08)] transition-[width,transform,margin] duration-200 motion-reduce:transition-none max-[640px]:w-[calc(100vw-2.5rem)] max-[640px]:max-w-[300px]',
+    'fixed left-5 top-[14px] bottom-[14px] z-20 border border-[#e3e8f0] rounded-[30px] bg-white p-[18px_12px] text-black shadow-[0_8px_24px_rgba(30,50,80,0.08)] transition-[width,transform,margin] duration-200 motion-reduce:transition-none max-[640px]:w-[calc(100vw-2.5rem)] max-[640px]:max-w-[300px]',
     isModulesOpen
       ? 'w-[260px] max-[640px]:translate-x-0 max-[640px]:ml-0'
       : 'w-[88px] max-[640px]:-translate-x-full max-[640px]:-ml-6',
@@ -149,7 +149,7 @@ export function DashboardLayout({ user }) {
           )}
         </div>
         <NavLink
-          className={({ isActive }) => `${profileItemClassName} ${isActive && isModulesOpen ? 'bg-[#eff4ff] text-[#285fe8]' : ''} focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#fbbf24]`}
+          className={({ isActive }) => `${profileItemClassName} ${isActive && isModulesOpen ? 'bg-[#eff4ff] text-black' : ''} focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#fbbf24]`}
           to="/profile"
           title={`${fullName}${user?.email ? ` - ${user.email}` : ''}`}
           aria-label={`Profile: ${fullName}${user?.email ? `, ${user.email}` : ''}`}
@@ -167,7 +167,7 @@ export function DashboardLayout({ user }) {
           <ul className="m-0 grid list-none gap-2 p-0">
             <li>
               <NavLink
-                className={({ isActive }) => `${moduleItemClassName} ${isActive && isModulesOpen ? 'bg-[#eff4ff] text-[#285fe8]' : ''} focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#fbbf24]`}
+                className={({ isActive }) => `${moduleItemClassName} ${isActive && isModulesOpen ? 'bg-[#eff4ff] text-black' : ''} focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#fbbf24]`}
                 to="/dashboard"
                 end
                 title="Dashboard"
@@ -181,20 +181,20 @@ export function DashboardLayout({ user }) {
               <li key={module.icon}>
                 {module.to ? (
                   <NavLink
-                    className={({ isActive }) => `${moduleItemClassName} ${isActive && isModulesOpen ? 'bg-[#eff4ff] text-[#285fe8]' : ''} focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#fbbf24]`}
+                    className={({ isActive }) => `${moduleItemClassName} ${isActive && isModulesOpen ? 'bg-[#eff4ff] text-black' : ''} focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#fbbf24]`}
                     to={module.to}
                     title={module.label}
                     onClick={closeModulesOnSelect}
                   >
                     <span className="grid h-6 w-6 shrink-0 place-items-center">
-                      <img className="block h-[22px] w-[22px]" src={module.icon} alt="" />
+                      <img className="block h-[22px] w-[22px] brightness-0" src={module.icon} alt="" />
                     </span>
                     <span className={`${isModulesOpen ? 'inline' : 'hidden'} font-medium`}>{module.label}</span>
                   </NavLink>
                 ) : (
                   <div className={moduleItemClassName} title={module.label}>
                     <span className="grid h-6 w-6 shrink-0 place-items-center">
-                      <img className="block h-[22px] w-[22px]" src={module.icon} alt="" />
+                      <img className="block h-[22px] w-[22px] brightness-0" src={module.icon} alt="" />
                     </span>
                     <span className={`${isModulesOpen ? 'inline' : 'hidden'} font-medium`}>{module.label}</span>
                   </div>
@@ -305,18 +305,9 @@ export function Welcome({ user, onLogout }) {
           <div className="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-sky-200/40 blur-2xl" aria-hidden="true" />
           <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center rounded-full border border-sky-200 bg-white/80 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-sky-800">
-                Business overview
-              </span>
-              <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+              <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
                 Welcome, {user.firstName} {user.lastName}!
               </h1>
-              <p className="mt-3 max-w-xl text-base leading-7 text-slate-600 sm:text-lg">
-                This is your space to keep things moving. Your next
-                {' '}<span className="font-semibold text-sky-700">sale</span>
-                {' '}or <span className="font-semibold text-blue-700">purchase</span>
-                {' '}can start right here.
-              </p>
             </div>
             <button
               type="button"
@@ -349,44 +340,26 @@ export function Welcome({ user, onLogout }) {
               to="/selling"
               className="group rounded-2xl border border-sky-100 bg-sky-50 p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-sky-100 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:p-7"
             >
-              <span className="grid h-12 w-12 place-items-center rounded-xl bg-white text-sky-700 shadow-sm ring-1 ring-sky-100">
+              <span className="grid h-12 w-12 place-items-center rounded-xl bg-white text-black shadow-sm ring-1 ring-sky-100">
                 <SellingOverviewIcon />
               </span>
-              <div className="mt-5 flex items-start justify-between gap-4">
-                <div>
-                  <h3 className="text-xl font-bold text-slate-900">Selling</h3>
-                  <p className="mt-2 font-semibold text-sky-800">No sales yet</p>
-                  <p className="mt-1 text-sm leading-6 text-slate-600">
-                    Your sales activity will show here once you get started.
-                  </p>
-                </div>
-                <span className="mt-1 text-xl text-sky-700 transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
+              <div className="mt-5">
+                <h3 className="text-xl font-bold text-black">Selling</h3>
+                <p className="mt-2 font-semibold text-black">No sales yet</p>
               </div>
-              <span className="mt-5 inline-flex rounded-lg bg-white/80 px-3 py-2 text-sm font-semibold text-sky-800 ring-1 ring-sky-100">
-                Open Selling
-              </span>
             </Link>
 
             <Link
               to="/buying"
               className="group rounded-2xl border border-blue-100 bg-blue-50 p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-100 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:p-7"
             >
-              <span className="grid h-12 w-12 place-items-center rounded-xl bg-white text-blue-700 shadow-sm ring-1 ring-blue-100">
+              <span className="grid h-12 w-12 place-items-center rounded-xl bg-white text-black shadow-sm ring-1 ring-blue-100">
                 <BuyingOverviewIcon />
               </span>
-              <div className="mt-5 flex items-start justify-between gap-4">
-                <div>
-                  <h3 className="text-xl font-bold text-slate-900">Buying</h3>
-                  <p className="mt-2 font-semibold text-blue-800">No purchases yet</p>
-                  <p className="mt-1 text-sm leading-6 text-slate-600">
-                    Purchases you record will be gathered here for easy reference.
-                  </p>
-                </div>
-                <span className="mt-1 text-xl text-blue-700 transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
+              <div className="mt-5">
+                <h3 className="text-xl font-bold text-black">Buying</h3>
+                <p className="mt-2 font-semibold text-black">No purchases yet</p>
               </div>
-              <span className="mt-5 inline-flex rounded-lg bg-white/80 px-3 py-2 text-sm font-semibold text-blue-800 ring-1 ring-blue-100">
-                Open Buying
-              </span>
             </Link>
           </div>
         </section>
