@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import api from './api';
 import Register from './assets/register';
-import { DashboardLayout, Welcome } from './dashboard';
+import { DashboardLayout, EmptyModulePage, Welcome } from './dashboard';
+import ProfilePage from './profile';
 import { StaffDetailsPage, StaffPage } from './staff';
 import {
   Link,
@@ -30,6 +31,15 @@ function GuestOnly({ children, authStatus }) {
 async function getSessionUser() {
   const { data } = await api.get('/api/session');
   return data.user;
+}
+
+function normalizeUser(user) {
+  return {
+    ...user,
+    firstName: user.firstName ?? user.first_name ?? '',
+    lastName: user.lastName ?? user.last_name ?? '',
+    avatar_url: user.avatar_url ?? null,
+  };
 }
 
 function Login({ onLogin }) {
@@ -133,23 +143,27 @@ function App() {
   const [user, setUser] = useState(null);
   const [authError, setAuthError] = useState('');
 
+  const handleUnauthorized = useCallback(() => {
+    localStorage.removeItem('email');
+    localStorage.removeItem('token');
+    setAuthError('');
+    setUser(null);
+    setAuthStatus('unauthenticated');
+  }, []);
+
   const handleSessionError = useCallback((requestError) => {
     if (requestError.response?.status === 401) {
-      localStorage.removeItem('email');
-      localStorage.removeItem('token');
-      setAuthError('');
-      setUser(null);
-      setAuthStatus('unauthenticated');
+      handleUnauthorized();
       return;
     }
 
     setAuthError('Unable to verify your session. Please try again.');
     setAuthStatus('error');
-  }, []);
+  }, [handleUnauthorized]);
 
   const checkSession = useCallback(async () => {
     try {
-      const currentUser = await getSessionUser();
+      const currentUser = normalizeUser(await getSessionUser());
       setAuthError('');
       setUser(currentUser);
       setAuthStatus('authenticated');
@@ -170,7 +184,7 @@ function App() {
       .then((currentUser) => {
         if (!isCurrent) return;
         setAuthError('');
-        setUser(currentUser);
+        setUser(normalizeUser(currentUser));
         setAuthStatus('authenticated');
       })
       .catch((requestError) => {
@@ -202,7 +216,7 @@ function App() {
         element={(
           <GuestOnly authStatus={authStatus}>
             <Login onLogin={(authenticatedUser) => {
-              setUser(authenticatedUser);
+              setUser(normalizeUser(authenticatedUser));
               setAuthStatus('authenticated');
             }} />
           </GuestOnly>
@@ -219,7 +233,7 @@ function App() {
       <Route
         element={(
           <RequireAuth authStatus={authStatus}>
-            <DashboardLayout />
+            <DashboardLayout user={user} />
           </RequireAuth>
         )}
       >
@@ -232,6 +246,19 @@ function App() {
                 setUser(null);
                 setAuthStatus('unauthenticated');
               }}
+            />
+          )}
+        />
+        <Route path="/selling" element={<EmptyModulePage title="Selling" />} />
+        <Route path="/buying" element={<EmptyModulePage title="Buying" />} />
+        <Route path="/accounting" element={<EmptyModulePage title="Accounting" />} />
+        <Route
+          path="/profile"
+          element={(
+            <ProfilePage
+              user={user}
+              onUserUpdate={(updatedUser) => setUser(normalizeUser(updatedUser))}
+              onUnauthorized={handleUnauthorized}
             />
           )}
         />

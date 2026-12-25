@@ -4,6 +4,8 @@ const argon2 = require('argon2');
 const cors = require('cors');
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const multer = require('multer');
+const { createClient } = require('@supabase/supabase-js');
 const { pool } = require('./db');
 
 const jwtSecret = process.env.JWT_SECRET;
@@ -17,6 +19,31 @@ if (!jwtSecret) {
 const app = express();
 const port = process.env.PORT || 5000;
 const isProduction = process.env.NODE_ENV === 'production';
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+const supabaseAdmin = supabaseUrl && supabaseSecretKey
+  ? createClient(supabaseUrl, supabaseSecretKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  })
+  : null;
+const avatarExtensions = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
+const uploadAvatar = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 4 * 1024 * 1024 },
+  fileFilter(req, file, callback) {
+    if (typeof file.mimetype !== 'string' || !file.mimetype.startsWith('image/')) {
+      const error = new Error('Upload an image file.');
+      error.status = 400;
+      return callback(error);
+    }
+    return callback(null, true);
+  },
+});
 
 
 
@@ -37,9 +64,63 @@ function toPublicUser(user) {
     firstName: user.first_name,
     lastName: user.last_name,
     email: user.email,
+    avatar_url: user.avatar_url ?? null,
   };
 }
 
+function toProfileUser(user) {
+  return {
+    id: user.id,
+    email: user.email,
+    first_name: user.first_name,
+    last_name: user.last_name,
+    avatar_url: user.avatar_url ?? null,
+  };
+}
+
+function getAvatarObjectPath(avatarUrl) {
+  if (typeof avatarUrl !== 'string' || !avatarUrl || !supabaseUrl) return null;
+
+  try {
+    const url = new URL(avatarUrl);
+    if (url.origin !== new URL(supabaseUrl).origin) return null;
+
+    const bucketPath = '/storage/v1/object/public/avatars/';
+    const bucketPathIndex = url.pathname.indexOf(bucketPath);
+    if (bucketPathIndex === -1) return null;
+
+    const objectPath = decodeURIComponent(url.pathname.slice(bucketPathIndex + bucketPath.length));
+    if (!objectPath || objectPath.split('/').some((part) => !part || part === '.' || part === '..')) {
+      return null;
+    }
+    return objectPath;
+  } catch {
+    return null;
+  }
+}
+
+async function removeAvatarObject(filePath, context) {
+  if (!filePath || !supabaseAdmin) return;
+
+  try {
+    const { error } = await supabaseAdmin.storage.from('avatars').remove([filePath]);
+    if (error) console.error(`Unable to remove ${context} avatar:`, error);
+  } catch (error) {
+    console.error(`Unable to remove ${context} avatar:`, error);
+  }
+}
+
+function handleAvatarUpload(req, res, next) {
+  uploadAvatar.single('avatar')(req, res, (error) => {
+    if (!error) return next();
+    return res.status(error.status || 400).json({
+      success: false,
+      message: error.code === 'LIMIT_FILE_SIZE'
+        ? 'Avatar must be 4 MB or smaller.'
+        : error.message || 'Unable to process avatar upload.',
+    });
+  });
+}
 
 
 
@@ -104,7 +185,7 @@ const authHeader = req.headers.authorization;
   try {
    const payload = jwt.verify(token, jwtSecret);
    const { rows } = await pool.query(
-      'SELECT id, first_name, last_name, email FROM users WHERE id = $1',
+      'SELECT id, first_name, last_name, email, avatar_url FROM users WHERE id = $1',
       [payload.userId]
     );
    const user = rows[0]
@@ -130,7 +211,7 @@ app.post('/api/login', async (req, res) => {
     const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
    
      const { rows } = await pool.query(
-      'SELECT id, first_name, last_name, email, password_hash FROM users WHERE email = $1',
+      'SELECT id, first_name, last_name, email, password_hash, avatar_url FROM users WHERE email = $1',
       [normalizedEmail]
     );
     const foundUser = rows[0];
@@ -165,6 +246,170 @@ app.post('/api/login', async (req, res) => {
 // session endpoints for authenticated users.
 app.get('/api/session', requireAuth, (req, res) => {
   res.json({ user: toPublicUser(req.authenticatedUser) });
+});
+
+app.put('/api/profile', requireAuth, async (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Provide profile details to update.',
+    });
+  }
+
+  const readName = (field) => {
+    if (!Object.hasOwn(body, field) || body[field] === null) return null;
+    if (typeof body[field] !== 'string' || !body[field].trim()) return undefined;
+    return body[field].trim();
+  };
+  const firstName = readName('first_name');
+  const lastName = readName('last_name');
+
+  if (firstName === undefined || lastName === undefined) {
+    return res.status(400).json({
+      success: false,
+      message: 'First and last names must be non-empty strings.',
+    });
+  }
+  if (firstName === null && lastName === null) {
+    return res.status(400).json({
+      success: false,
+      message: 'Provide a first name or last name to update.',
+    });
+  }
+
+  try {
+    const { rows } = await pool.query(
+      `UPDATE users
+       SET first_name = COALESCE($1, first_name),
+           last_name = COALESCE($2, last_name)
+       WHERE id = $3
+       RETURNING id, email, first_name, last_name, avatar_url`,
+      [firstName, lastName, req.authenticatedUser.id]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+    return res.json({ user: toProfileUser(rows[0]) });
+  } catch (error) {
+    console.error('Error updating profile:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to update profile.',
+    });
+  }
+});
+
+app.post('/api/profile/avatar', requireAuth, handleAvatarUpload, async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: 'Choose an avatar image to upload.' });
+  }
+  if (!supabaseAdmin) {
+    return res.status(500).json({
+      success: false,
+      message: 'Avatar storage is not configured.',
+    });
+  }
+
+  const extension = avatarExtensions[req.file.mimetype];
+  if (!extension) {
+    return res.status(400).json({
+      success: false,
+      message: 'Upload a JPEG, PNG, WebP, or GIF image.',
+    });
+  }
+
+  let uploadedFilePath;
+  let avatarUpdated = false;
+  try {
+    const { rows: currentUsers } = await pool.query(
+      'SELECT id, avatar_url FROM users WHERE id = $1',
+      [req.authenticatedUser.id]
+    );
+    if (currentUsers.length === 0) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    const oldFilePath = getAvatarObjectPath(currentUsers[0].avatar_url);
+    const safeUserId = String(req.authenticatedUser.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+    uploadedFilePath = `user-${safeUserId}-${Date.now()}-${crypto.randomUUID()}.${extension}`;
+
+    const { error: uploadError } = await supabaseAdmin.storage
+      .from('avatars')
+      .upload(uploadedFilePath, req.file.buffer, {
+        contentType: req.file.mimetype,
+        upsert: false,
+      });
+    if (uploadError) throw uploadError;
+
+    const { data: publicUrlData } = supabaseAdmin.storage
+      .from('avatars')
+      .getPublicUrl(uploadedFilePath);
+    const avatarUrl = publicUrlData.publicUrl;
+
+    const { rows } = await pool.query(
+      `UPDATE users
+       SET avatar_url = $1
+       WHERE id = $2
+       RETURNING id, email, first_name, last_name, avatar_url`,
+      [avatarUrl, req.authenticatedUser.id]
+    );
+    if (rows.length === 0) {
+      await removeAvatarObject(uploadedFilePath, 'new');
+      uploadedFilePath = null;
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+    avatarUpdated = true;
+    uploadedFilePath = null;
+
+    if (oldFilePath) await removeAvatarObject(oldFilePath, 'previous');
+
+    const user = toProfileUser(rows[0]);
+    return res.json({ user, avatar_url: user.avatar_url });
+  } catch (error) {
+    if (uploadedFilePath && !avatarUpdated) {
+      await removeAvatarObject(uploadedFilePath, 'unreferenced');
+    }
+    console.error('Error updating avatar:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to upload avatar.',
+    });
+  }
+});
+
+app.delete('/api/profile/avatar', requireAuth, async (req, res) => {
+  const oldFilePath = getAvatarObjectPath(req.authenticatedUser.avatar_url);
+  if (oldFilePath && !supabaseAdmin) {
+    return res.status(500).json({
+      success: false,
+      message: 'Avatar storage is not configured.',
+    });
+  }
+
+  try {
+    const { rows } = await pool.query(
+      `UPDATE users
+       SET avatar_url = NULL
+       WHERE id = $1
+       RETURNING id, email, first_name, last_name, avatar_url`,
+      [req.authenticatedUser.id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    if (oldFilePath) await removeAvatarObject(oldFilePath, 'removed');
+
+    return res.json({ user: toProfileUser(rows[0]) });
+  } catch (error) {
+    console.error('Error removing avatar:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to remove avatar.',
+    });
+  }
 });
 
 app.post('/api/logout', (req, res, next) => {
@@ -398,7 +643,11 @@ app.put('/api/staff/:id', requireAuth, async (req, res ) => {
       message: 'Internal server error',
     });
   });
+if (require.main === module) {
   app.listen(port, () => {
     console.log(`Server is running on http://localhost:${port}`);
   });
+}
+
+module.exports = app;
 

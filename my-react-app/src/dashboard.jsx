@@ -2,6 +2,23 @@ import { useState } from 'react';
 import api from './api';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 
+function SidebarAvatar({ src, initials }) {
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  if (src && !loadFailed) {
+    return (
+      <img
+        className="h-full w-full object-cover"
+        src={src}
+        alt=""
+        onError={() => setLoadFailed(true)}
+      />
+    );
+  }
+
+  return initials;
+}
+
 function ModulesToggleIcon({ isOpen }) {
   return (
     <svg
@@ -39,15 +56,19 @@ function DashboardIcon() {
 }
 
 const modules = [
-  { label: 'Selling ', icon: '/selling.svg' },
-  { label: 'Buying', icon: '/buying.svg' },
-  { label: 'Staff', icon: '/users.svg' },
-  { label: 'Accounting', icon: '/accounting.svg' },
+  { label: 'Selling', icon: '/selling.svg', to: '/selling' },
+  { label: 'Buying', icon: '/buying.svg', to: '/buying' },
+  { label: 'Staff', icon: '/users.svg', to: '/staff' },
+  { label: 'Accounting', icon: '/accounting.svg', to: '/accounting' },
   { label: 'Stock', icon: '/stock.svg' },
 ];
 
-export function DashboardLayout() {
+export function DashboardLayout({ user }) {
   const [isModulesOpen, setIsModulesOpen] = useState(false);
+  const firstName = user?.firstName ?? user?.first_name ?? '';
+  const lastName = user?.lastName ?? user?.last_name ?? '';
+  const fullName = `${firstName} ${lastName}`.trim() || 'User';
+  const initials = `${firstName[0] || ''}${lastName[0] || ''}`.toUpperCase() || 'U';
 
   const openModulesOnHover = () => {
     if (window.matchMedia('(hover: hover) and (min-width: 641px)').matches) {
@@ -61,6 +82,12 @@ export function DashboardLayout() {
     }
   };
 
+  const closeModulesOnSelect = () => {
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      setIsModulesOpen(false);
+    }
+  };
+
   const sidebarClassName = [
     'fixed left-5 top-[14px] bottom-[14px] z-20 border border-[#e3e8f0] rounded-[30px] bg-white p-[18px_12px] text-[#4b5b73] shadow-[0_8px_24px_rgba(30,50,80,0.08)] transition-[width,transform,margin] duration-200 motion-reduce:transition-none max-[640px]:w-[calc(100vw-2.5rem)] max-[640px]:max-w-[300px]',
     isModulesOpen
@@ -70,6 +97,10 @@ export function DashboardLayout() {
 
   const moduleItemClassName = [
     'flex min-h-12 items-center rounded-md p-2.5 text-inherit no-underline whitespace-nowrap',
+    isModulesOpen ? 'justify-start gap-3 px-3' : 'justify-center',
+  ].join(' ');
+  const profileItemClassName = [
+    'mb-3 flex min-h-14 items-center rounded-md p-2.5 text-inherit no-underline',
     isModulesOpen ? 'justify-start gap-3 px-3' : 'justify-center',
   ].join(' ');
 
@@ -117,6 +148,21 @@ export function DashboardLayout() {
             </button>
           )}
         </div>
+        <NavLink
+          className={({ isActive }) => `${profileItemClassName} ${isActive && isModulesOpen ? 'bg-[#eff4ff] text-[#285fe8]' : ''} focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#fbbf24]`}
+          to="/profile"
+          title={`${fullName}${user?.email ? ` - ${user.email}` : ''}`}
+          aria-label={`Profile: ${fullName}${user?.email ? `, ${user.email}` : ''}`}
+          onClick={closeModulesOnSelect}
+        >
+          <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#eff4ff] text-sm font-bold text-[#285fe8]">
+            <SidebarAvatar key={user?.avatar_url || 'no-avatar'} src={user?.avatar_url} initials={initials} />
+          </span>
+          <span className={`${isModulesOpen ? 'block' : 'hidden'} min-w-0 flex-1`}>
+            <span className="block truncate font-medium">{fullName}</span>
+            <span className="block truncate text-xs text-[#718096]">{user?.email || ''}</span>
+          </span>
+        </NavLink>
         <nav aria-label="Dashboard modules">
           <ul className="m-0 grid list-none gap-2 p-0">
             <li>
@@ -125,6 +171,7 @@ export function DashboardLayout() {
                 to="/dashboard"
                 end
                 title="Dashboard"
+                onClick={closeModulesOnSelect}
               >
                 <span className="grid h-6 w-6 shrink-0 place-items-center"><DashboardIcon /></span>
                 <span className={`${isModulesOpen ? 'inline' : 'hidden'} font-medium`}>Dashboard</span>
@@ -132,16 +179,17 @@ export function DashboardLayout() {
             </li>
             {modules.map((module) => (
               <li key={module.icon}>
-                {module.label.trim() === 'Staff' ? (
+                {module.to ? (
                   <NavLink
                     className={({ isActive }) => `${moduleItemClassName} ${isActive && isModulesOpen ? 'bg-[#eff4ff] text-[#285fe8]' : ''} focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#fbbf24]`}
-                    to="/staff"
-                    title="Staff"
+                    to={module.to}
+                    title={module.label}
+                    onClick={closeModulesOnSelect}
                   >
                     <span className="grid h-6 w-6 shrink-0 place-items-center">
                       <img className="block h-[22px] w-[22px]" src={module.icon} alt="" />
                     </span>
-                    <span className={`${isModulesOpen ? 'inline' : 'hidden'} font-medium`}>Staff</span>
+                    <span className={`${isModulesOpen ? 'inline' : 'hidden'} font-medium`}>{module.label}</span>
                   </NavLink>
                 ) : (
                   <div className={moduleItemClassName} title={module.label}>
@@ -174,6 +222,17 @@ export function DashboardLayout() {
         <Outlet />
       </div>
     </div>
+  );
+}
+
+export function EmptyModulePage({ title }) {
+  return (
+    <main className="min-h-screen bg-[#f1f4f9] px-5 py-8 sm:px-10 max-[640px]:pt-[76px]">
+      <article className="w-full max-w-3xl rounded-2xl border border-[#e3e8f0] bg-white p-6 shadow-lg sm:p-8">
+        <h1 className="mb-3 text-2xl font-bold text-[#4b5b73]">{title}</h1>
+        <p className="m-0 text-[#4b5b73]">Nothing is here yet.</p>
+      </article>
+    </main>
   );
 }
 
