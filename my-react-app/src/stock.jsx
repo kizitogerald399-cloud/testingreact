@@ -46,12 +46,26 @@ function StockItemFields({ item }) {
   );
 }
 
-function StockItemForm({ onClose, onCreated, onUnauthorized }) {
-  const [form, setForm] = useState(initialForm);
+function StockItemForm({ item, onClose, onSaved, onUnauthorized }) {
+  const [form, setForm] = useState(() => item
+    ? {
+      name: item.name || '',
+      serial_number: item.serial_number || '',
+      quantity: String(item.quantity ?? ''),
+      category: item.category || '',
+      unit_price: item.unit_price === null || item.unit_price === undefined
+        ? ''
+        : String(item.unit_price),
+      supplier: item.supplier || '',
+      location: item.location || '',
+      notes: item.notes || '',
+    }
+    : { ...initialForm });
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [duplicateSerial, setDuplicateSerial] = useState(false);
   const serialNumberRef = useRef(null);
+  const isEditing = Boolean(item);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -102,8 +116,10 @@ function StockItemForm({ onClose, onCreated, onUnauthorized }) {
 
     setIsSubmitting(true);
     try {
-      const { data } = await api.post('/api/stock', itemDetails);
-      onCreated(data.item);
+      const { data } = isEditing
+        ? await api.put(`/api/stock/${encodeURIComponent(item.id)}`, itemDetails)
+        : await api.post('/api/stock', itemDetails);
+      onSaved(data.item, isEditing);
     } catch (requestError) {
       if (requestError.response?.status === 401) {
         onUnauthorized();
@@ -118,7 +134,10 @@ function StockItemForm({ onClose, onCreated, onUnauthorized }) {
         serialNumberRef.current?.focus();
         return;
       }
-      setError(requestError.response?.data?.message || 'Unable to add this stock item.');
+      setError(
+        requestError.response?.data?.message ||
+        `Unable to ${isEditing ? 'update' : 'add'} this stock item.`
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -135,12 +154,14 @@ function StockItemForm({ onClose, onCreated, onUnauthorized }) {
         className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl sm:p-8"
       >
         <div className="mb-6 flex items-center justify-between gap-4">
-          <h2 id="add-stock-item-title" className="text-2xl font-bold text-[#243247]">Add stock item</h2>
+          <h2 id="add-stock-item-title" className="text-2xl font-bold text-[#243247]">
+            {isEditing ? 'Edit stock item' : 'Add stock item'}
+          </h2>
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            aria-label="Close add item form"
+            aria-label="Close stock item form"
             className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border-0 bg-[#eff4ff] text-xl text-[#285fe8] disabled:opacity-50"
           >
             ×
@@ -245,10 +266,75 @@ function StockItemForm({ onClose, onCreated, onUnauthorized }) {
               disabled={isSubmitting}
               className="rounded-md bg-blue-900 px-5 py-2.5 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {isSubmitting ? 'Adding...' : 'Add item'}
+              {isSubmitting ? (isEditing ? 'Saving...' : 'Adding...') : (isEditing ? 'Save changes' : 'Add item')}
             </button>
           </div>
         </form>
+      </section>
+    </div>
+  );
+}
+
+function StockItemDetails({ item, onClose, onEdit }) {
+  const fields = [
+    ['Serial number', item.serial_number],
+    ['Quantity', item.quantity],
+    ['Category', item.category],
+    ['Unit price', formatPrice(item.unit_price)],
+    ['Supplier', item.supplier],
+    ['Location', item.location],
+    ['Date added', formatDate(item.created_at)],
+    ['Notes', item.notes],
+  ];
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-4">
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="stock-item-details-title"
+        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl sm:p-8"
+      >
+        <div className="mb-6 flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="mb-1 text-sm font-medium uppercase tracking-wide text-[#718096]">Stock item</p>
+            <h2 id="stock-item-details-title" className="break-words text-2xl font-bold text-[#243247]">{item.name}</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close item details"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border-0 bg-[#eff4ff] text-xl text-[#285fe8]"
+          >
+            ×
+          </button>
+        </div>
+        <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+          {fields.map(([label, value]) => (
+            <div key={label} className={label === 'Notes' ? 'sm:col-span-2' : ''}>
+              <dt className="text-sm text-[#718096]">{label}</dt>
+              <dd className="mt-1 break-words whitespace-pre-wrap font-medium text-[#243247]">
+                {value === null || value === undefined || value === '' ? '—' : value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-8 flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-md border border-[#cbd5e1] px-4 py-2.5 font-semibold text-[#4b5b73] hover:bg-slate-50"
+          >
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={() => onEdit(item)}
+            className="rounded-md bg-blue-900 px-5 py-2.5 font-semibold text-white hover:bg-blue-800"
+          >
+            Edit item
+          </button>
+        </div>
       </section>
     </div>
   );
@@ -271,6 +357,8 @@ export default function StockPage({ onUnauthorized }) {
   const [listError, setListError] = useState('');
   const [success, setSuccess] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [detailsItem, setDetailsItem] = useState(null);
+  const [selectedItem, setSelectedItem] = useState(null);
 
   useEffect(() => {
     let isCurrentRequest = true;
@@ -302,22 +390,34 @@ export default function StockPage({ onUnauthorized }) {
 
   const openForm = () => {
     setSuccess('');
+    setDetailsItem(null);
+    setSelectedItem(null);
     setIsFormOpen(true);
   };
 
-  const closeForm = () => setIsFormOpen(false);
+  const closeForm = () => {
+    setIsFormOpen(false);
+    setSelectedItem(null);
+  };
 
-  const handleCreated = (item) => {
+  const handleSaved = (item, wasEditing) => {
     const query = search.trim().toLocaleLowerCase();
     setItems((currentItems) => {
       const matchesSearch = !query || searchFields.some((field) => (
         String(item[field] || '').toLocaleLowerCase().includes(query)
       ));
+      if (wasEditing) {
+        return matchesSearch
+          ? currentItems.map((current) => current.id === item.id ? item : current)
+          : currentItems.filter((current) => current.id !== item.id);
+      }
       if (!matchesSearch) return currentItems;
       return [item, ...currentItems.filter((current) => current.id !== item.id)];
     });
     setIsFormOpen(false);
-    setSuccess('Stock item added successfully.');
+    setDetailsItem(null);
+    setSelectedItem(null);
+    setSuccess(wasEditing ? 'Stock item updated successfully.' : 'Stock item added successfully.');
   };
 
   return (
@@ -396,7 +496,15 @@ export default function StockPage({ onUnauthorized }) {
                 <tbody>
                   {items.map((item) => (
                     <tr key={item.id} className="border-t border-[#e3e8f0] text-[#243247]">
-                      <td className="px-4 py-3 font-medium">{item.name}</td>
+                      <td className="px-4 py-3 font-medium">
+                        <button
+                          type="button"
+                          onClick={() => setDetailsItem(item)}
+                          className="text-left text-blue-900 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                        >
+                          {item.name}
+                        </button>
+                      </td>
                       <td className="px-4 py-3">{item.serial_number}</td>
                       <td className="px-4 py-3">{item.quantity}</td>
                       <td className="px-4 py-3">{item.category || '—'}</td>
@@ -412,7 +520,15 @@ export default function StockPage({ onUnauthorized }) {
             <div className="grid gap-4 md:hidden">
               {items.map((item) => (
                 <article key={item.id} className="rounded-xl border border-[#e3e8f0] bg-white p-5 shadow-sm">
-                  <h2 className="break-words text-lg font-semibold text-[#243247]">{item.name}</h2>
+                  <h2 className="break-words text-lg font-semibold text-[#243247]">
+                    <button
+                      type="button"
+                      onClick={() => setDetailsItem(item)}
+                      className="text-left underline-offset-2 hover:text-blue-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                    >
+                      {item.name}
+                    </button>
+                  </h2>
                   <StockItemFields item={item} />
                 </article>
               ))}
@@ -423,9 +539,22 @@ export default function StockPage({ onUnauthorized }) {
 
       {isFormOpen && (
         <StockItemForm
+          key={selectedItem ? `edit-${selectedItem.id}` : 'new-item'}
+          item={selectedItem}
           onClose={closeForm}
-          onCreated={handleCreated}
+          onSaved={handleSaved}
           onUnauthorized={onUnauthorized}
+        />
+      )}
+      {detailsItem && (
+        <StockItemDetails
+          item={detailsItem}
+          onClose={() => setDetailsItem(null)}
+          onEdit={(item) => {
+            setDetailsItem(null);
+            setSelectedItem(item);
+            setIsFormOpen(true);
+          }}
         />
       )}
     </main>

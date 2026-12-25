@@ -151,6 +151,42 @@ function normalizeStockUnitPrice(value) {
   return { valid: true, value };
 }
 
+function validateStockItemInput(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { error: 'Provide valid stock item details.' };
+  }
+
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const serialNumber = typeof body.serial_number === 'string' ? body.serial_number.trim() : '';
+  if (!name) return { error: 'Item name is required.' };
+  if (!serialNumber) return { error: 'Serial number is required.' };
+  if (!Number.isInteger(body.quantity) || body.quantity < 0) {
+    return { error: 'Quantity must be a non-negative integer.' };
+  }
+
+  const category = normalizeOptionalStockText(body.category);
+  const supplier = normalizeOptionalStockText(body.supplier);
+  const location = normalizeOptionalStockText(body.location);
+  const notes = normalizeOptionalStockText(body.notes);
+  const unitPrice = normalizeStockUnitPrice(body.unit_price);
+  if (![category, supplier, location, notes, unitPrice].every((field) => field.valid)) {
+    return { error: 'Optional stock details must contain valid values.' };
+  }
+
+  return {
+    item: {
+      name,
+      serial_number: serialNumber,
+      quantity: body.quantity,
+      category: category.value,
+      unit_price: unitPrice.value,
+      supplier: supplier.value,
+      location: location.value,
+      notes: notes.value,
+    },
+  };
+}
+
 
 
 // Registration is separate from the authenticated session lifecycle.
@@ -491,38 +527,8 @@ app.get('/api/stock', requireAuth, async (req, res) => {
 });
 
 app.post('/api/stock', requireAuth, async (req, res) => {
-  const body = req.body;
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return res.status(400).json({ success: false, message: 'Provide valid stock item details.' });
-  }
-
-  const name = typeof body.name === 'string' ? body.name.trim() : '';
-  const serialNumber = typeof body.serial_number === 'string' ? body.serial_number.trim() : '';
-  const quantity = body.quantity;
-  if (!name) {
-    return res.status(400).json({ success: false, message: 'Item name is required.' });
-  }
-  if (!serialNumber) {
-    return res.status(400).json({ success: false, message: 'Serial number is required.' });
-  }
-  if (!Number.isInteger(quantity) || quantity < 0) {
-    return res.status(400).json({
-      success: false,
-      message: 'Quantity must be a non-negative integer.',
-    });
-  }
-
-  const category = normalizeOptionalStockText(body.category);
-  const supplier = normalizeOptionalStockText(body.supplier);
-  const location = normalizeOptionalStockText(body.location);
-  const notes = normalizeOptionalStockText(body.notes);
-  const unitPrice = normalizeStockUnitPrice(body.unit_price);
-  if (![category, supplier, location, notes, unitPrice].every((field) => field.valid)) {
-    return res.status(400).json({
-      success: false,
-      message: 'Optional stock details must contain valid values.',
-    });
-  }
+  const { item, error } = validateStockItemInput(req.body);
+  if (error) return res.status(400).json({ success: false, message: error });
 
   try {
     const { rows } = await pool.query(
@@ -531,14 +537,14 @@ app.post('/api/stock', requireAuth, async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING ${stockItemColumns}`,
       [
-        name,
-        serialNumber,
-        quantity,
-        category.value,
-        unitPrice.value,
-        supplier.value,
-        location.value,
-        notes.value,
+        item.name,
+        item.serial_number,
+        item.quantity,
+        item.category,
+        item.unit_price,
+        item.supplier,
+        item.location,
+        item.notes,
         req.authenticatedUser.id,
       ]
     );
@@ -554,6 +560,60 @@ app.post('/api/stock', requireAuth, async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Unable to create stock item.',
+    });
+  }
+});
+
+app.put('/api/stock/:id', requireAuth, async (req, res) => {
+  const itemId = req.params.id;
+  if (!/^[1-9]\d*$/.test(itemId) || !Number.isSafeInteger(Number(itemId))) {
+    return res.status(400).json({ success: false, message: 'Invalid stock item ID.' });
+  }
+
+  const { item, error } = validateStockItemInput(req.body);
+  if (error) return res.status(400).json({ success: false, message: error });
+
+  try {
+    const { rows } = await pool.query(
+      `UPDATE public.stock_items
+       SET name = $1,
+           serial_number = $2,
+           quantity = $3,
+           category = $4,
+           unit_price = $5,
+           supplier = $6,
+           location = $7,
+           notes = $8,
+           updated_at = NOW()
+       WHERE id = $9
+       RETURNING ${stockItemColumns}`,
+      [
+        item.name,
+        item.serial_number,
+        item.quantity,
+        item.category,
+        item.unit_price,
+        item.supplier,
+        item.location,
+        item.notes,
+        itemId,
+      ]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Stock item not found.' });
+    }
+    return res.json({ item: rows[0] });
+  } catch (updateError) {
+    if (updateError.code === '23505') {
+      return res.status(409).json({
+        success: false,
+        message: 'An item with this serial number already exists.',
+      });
+    }
+    console.error('Error updating stock item:', updateError);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to update stock item.',
     });
   }
 });
