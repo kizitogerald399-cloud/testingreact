@@ -410,40 +410,40 @@ export function Welcome({ user, onLogout }) {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Link
               to="/selling"
-              className="group rounded-2xl border border-sky-100 bg-sky-50 p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-sky-100 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              className="group cursor-pointer rounded-2xl border border-blue-900 bg-blue-900 p-5 text-white shadow-sm transition-opacity duration-200 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
             >
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-black shadow-sm ring-1 ring-sky-100">
                 <SellingOverviewIcon />
               </span>
               <div className="mt-5">
-                <h3 className="text-lg font-bold text-black">Selling</h3>
-                <p className="mt-1.5 text-sm font-semibold text-black">No sales yet</p>
+                <h3 className="text-lg font-bold text-white">Selling</h3>
+                <p className="mt-1.5 text-sm font-semibold text-white">No sales yet</p>
               </div>
             </Link>
 
             <Link
               to="/buying"
-              className="group rounded-2xl border border-blue-100 bg-blue-50 p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-100 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              className="group cursor-pointer rounded-2xl border border-blue-900 bg-blue-900 p-5 text-white shadow-sm transition-opacity duration-200 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
             >
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-black shadow-sm ring-1 ring-blue-100">
                 <BuyingOverviewIcon />
               </span>
               <div className="mt-5">
-                <h3 className="text-lg font-bold text-black">Buying</h3>
-                <p className="mt-1.5 text-sm font-semibold text-black">No purchases yet</p>
+                <h3 className="text-lg font-bold text-white">Buying</h3>
+                <p className="mt-1.5 text-sm font-semibold text-white">No purchases yet</p>
               </div>
             </Link>
 
             <Link
               to="/staff"
-              className="group rounded-2xl border border-sky-100 bg-sky-50 p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-sky-100 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              className="group cursor-pointer rounded-2xl border border-blue-900 bg-blue-900 p-5 text-white shadow-sm transition-opacity duration-200 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
             >
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-black shadow-sm ring-1 ring-sky-100">
                 <StaffOverviewIcon />
               </span>
               <div className="mt-5">
-                <h3 className="text-lg font-bold text-black">Staff</h3>
-                <p className="mt-1.5 text-sm font-semibold text-black" aria-live="polite">
+                <h3 className="text-lg font-bold text-white">Staff</h3>
+                <p className="mt-1.5 text-sm font-semibold text-white" aria-live="polite">
                   {summaryCounts ? `${summaryCounts.staff} staff members` : 'Loading staff...'}
                 </p>
               </div>
@@ -451,14 +451,14 @@ export function Welcome({ user, onLogout }) {
 
             <Link
               to="/stock"
-              className="group rounded-2xl border border-blue-100 bg-blue-50 p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-100 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              className="group cursor-pointer rounded-2xl border border-blue-900 bg-blue-900 p-5 text-white shadow-sm transition-opacity duration-200 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
             >
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-black shadow-sm ring-1 ring-blue-100">
                 <StockOverviewIcon />
               </span>
               <div className="mt-5">
-                <h3 className="text-lg font-bold text-black">Stock</h3>
-                <p className="mt-1.5 text-sm font-semibold text-black" aria-live="polite">
+                <h3 className="text-lg font-bold text-white">Stock</h3>
+                <p className="mt-1.5 text-sm font-semibold text-white" aria-live="polite">
                   {summaryCounts ? `${summaryCounts.stock} stock items` : 'Loading stock...'}
                 </p>
               </div>
