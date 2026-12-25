@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import api from './api';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 
 function SidebarAvatar({ src, initials }) {
   const [loadFailed, setLoadFailed] = useState(false);
@@ -236,6 +236,44 @@ export function EmptyModulePage({ title }) {
   );
 }
 
+function SellingOverviewIcon() {
+  return (
+    <svg
+      className="h-7 w-7"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 1.9-1.4L21 8H6" />
+      <circle cx="10" cy="20" r="1" />
+      <circle cx="18" cy="20" r="1" />
+      <path d="M10 11h7M13.5 7.5v7" />
+    </svg>
+  );
+}
+
+function BuyingOverviewIcon() {
+  return (
+    <svg
+      className="h-7 w-7"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 8h16l-1 12H5L4 8Z" />
+      <path d="M9 9V6a3 3 0 0 1 6 0v3M9 13h6M12 10v6" />
+    </svg>
+  );
+}
+
 export function Welcome({ user, onLogout }) {
   const navigate = useNavigate();
   const [error, setError] = useState('');
@@ -261,13 +299,98 @@ export function Welcome({ user, onLogout }) {
   };
 
   return (
-    <main className="min-h-screen p-8 max-[640px]:px-5 max-[640px]:pt-[76px] max-[640px]:pb-6">
-      <h1>Welcome, {user.firstName} {user.lastName}!</h1>
-      <p><b>This is a great milestone!</b></p>
-      {error && <p role="alert">{error}</p>}
-      <button onClick={handleLogout} disabled={isLoggingOut}>
-        {isLoggingOut ? 'Logging out...' : 'Logout'}
-      </button>
+    <main className="min-h-screen bg-[#f1f4f9] px-5 py-8 sm:px-10 max-[640px]:pt-[76px]">
+      <div className="mx-auto w-full max-w-6xl">
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#e0f2fe] via-[#eff6ff] to-white p-6 shadow-sm ring-1 ring-sky-100 sm:p-9">
+          <div className="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-sky-200/40 blur-2xl" aria-hidden="true" />
+          <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center rounded-full border border-sky-200 bg-white/80 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-sky-800">
+                Business overview
+              </span>
+              <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+                Welcome, {user.firstName} {user.lastName}!
+              </h1>
+              <p className="mt-3 max-w-xl text-base leading-7 text-slate-600 sm:text-lg">
+                This is your space to keep things moving. Your next
+                {' '}<span className="font-semibold text-sky-700">sale</span>
+                {' '}or <span className="font-semibold text-blue-700">purchase</span>
+                {' '}can start right here.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 font-semibold text-slate-700 shadow-sm transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M10 17l5-5-5-5M15 12H3" />
+                <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
+              </svg>
+              {isLoggingOut ? 'Logging out...' : 'Logout'}
+            </button>
+          </div>
+        </section>
+
+        {error && (
+          <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-800">
+            {error}
+          </p>
+        )}
+
+        <section className="mt-8">
+          <div className="mb-4">
+            <h2 className="text-xl font-bold text-slate-900">Quick access</h2>
+            <p className="mt-1 text-sm text-slate-600">Jump into a module to get started.</p>
+          </div>
+          <div className="grid gap-5 md:grid-cols-2">
+            <Link
+              to="/selling"
+              className="group rounded-2xl border border-sky-100 bg-sky-50 p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-sky-100 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:p-7"
+            >
+              <span className="grid h-12 w-12 place-items-center rounded-xl bg-white text-sky-700 shadow-sm ring-1 ring-sky-100">
+                <SellingOverviewIcon />
+              </span>
+              <div className="mt-5 flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-xl font-bold text-slate-900">Selling</h3>
+                  <p className="mt-2 font-semibold text-sky-800">No sales yet</p>
+                  <p className="mt-1 text-sm leading-6 text-slate-600">
+                    Your sales activity will show here once you get started.
+                  </p>
+                </div>
+                <span className="mt-1 text-xl text-sky-700 transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
+              </div>
+              <span className="mt-5 inline-flex rounded-lg bg-white/80 px-3 py-2 text-sm font-semibold text-sky-800 ring-1 ring-sky-100">
+                Open Selling
+              </span>
+            </Link>
+
+            <Link
+              to="/buying"
+              className="group rounded-2xl border border-blue-100 bg-blue-50 p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-100 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:p-7"
+            >
+              <span className="grid h-12 w-12 place-items-center rounded-xl bg-white text-blue-700 shadow-sm ring-1 ring-blue-100">
+                <BuyingOverviewIcon />
+              </span>
+              <div className="mt-5 flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-xl font-bold text-slate-900">Buying</h3>
+                  <p className="mt-2 font-semibold text-blue-800">No purchases yet</p>
+                  <p className="mt-1 text-sm leading-6 text-slate-600">
+                    Purchases you record will be gathered here for easy reference.
+                  </p>
+                </div>
+                <span className="mt-1 text-xl text-blue-700 transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
+              </div>
+              <span className="mt-5 inline-flex rounded-lg bg-white/80 px-3 py-2 text-sm font-semibold text-blue-800 ring-1 ring-blue-100">
+                Open Buying
+              </span>
+            </Link>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }
