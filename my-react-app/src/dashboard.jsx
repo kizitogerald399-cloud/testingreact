@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import api from './api';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 
@@ -274,10 +274,77 @@ function BuyingOverviewIcon() {
   );
 }
 
+function StaffOverviewIcon() {
+  return (
+    <svg
+      className="h-6 w-6"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3.5 19v-1.5A4.5 4.5 0 0 1 8 13h2a4.5 4.5 0 0 1 4.5 4.5V19" />
+      <path d="M16 5.3a3 3 0 0 1 0 5.4M17 13h.5a4 4 0 0 1 4 4v2" />
+    </svg>
+  );
+}
+
+function StockOverviewIcon() {
+  return (
+    <svg
+      className="h-6 w-6"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+      <path d="m3 8 9 5 9-5M3 8v10l9 5 9-5V8M12 13v10" />
+    </svg>
+  );
+}
+
 export function Welcome({ user, onLogout }) {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [summaryCounts, setSummaryCounts] = useState(null);
+  const [summaryError, setSummaryError] = useState('');
+
+  useEffect(() => {
+    let isCurrent = true;
+
+    Promise.all([api.get('/api/staff'), api.get('/api/stock')])
+      .then(([staffResponse, stockResponse]) => {
+        if (!isCurrent) return;
+        if (!Array.isArray(staffResponse.data.staff) || !Array.isArray(stockResponse.data.items)) {
+          throw new Error('The dashboard summaries could not be loaded.');
+        }
+        setSummaryCounts({
+          staff: staffResponse.data.staff.length,
+          stock: stockResponse.data.items.length,
+        });
+      })
+      .catch((requestError) => {
+        if (!isCurrent || requestError.response?.status === 401) return;
+        setSummaryError(
+          requestError.response?.data?.message ||
+          requestError.message ||
+          'Unable to load staff and stock totals.'
+        );
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
 
   const handleLogout = async () => {
     setError('');
@@ -329,36 +396,71 @@ export function Welcome({ user, onLogout }) {
             {error}
           </p>
         )}
+        {summaryError && (
+          <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-800">
+            {summaryError}
+          </p>
+        )}
 
         <section className="mt-8">
           <div className="mb-4">
             <h2 className="text-xl font-bold text-slate-900">Quick access</h2>
             <p className="mt-1 text-sm text-slate-600">Jump into a module to get started.</p>
           </div>
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Link
               to="/selling"
-              className="group rounded-2xl border border-sky-100 bg-sky-50 p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-sky-100 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:p-7"
+              className="group rounded-2xl border border-sky-100 bg-sky-50 p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-sky-100 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
             >
-              <span className="grid h-12 w-12 place-items-center rounded-xl bg-white text-black shadow-sm ring-1 ring-sky-100">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-black shadow-sm ring-1 ring-sky-100">
                 <SellingOverviewIcon />
               </span>
               <div className="mt-5">
-                <h3 className="text-xl font-bold text-black">Selling</h3>
-                <p className="mt-2 font-semibold text-black">No sales yet</p>
+                <h3 className="text-lg font-bold text-black">Selling</h3>
+                <p className="mt-1.5 text-sm font-semibold text-black">No sales yet</p>
               </div>
             </Link>
 
             <Link
               to="/buying"
-              className="group rounded-2xl border border-blue-100 bg-blue-50 p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-100 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:p-7"
+              className="group rounded-2xl border border-blue-100 bg-blue-50 p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-100 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
             >
-              <span className="grid h-12 w-12 place-items-center rounded-xl bg-white text-black shadow-sm ring-1 ring-blue-100">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-black shadow-sm ring-1 ring-blue-100">
                 <BuyingOverviewIcon />
               </span>
               <div className="mt-5">
-                <h3 className="text-xl font-bold text-black">Buying</h3>
-                <p className="mt-2 font-semibold text-black">No purchases yet</p>
+                <h3 className="text-lg font-bold text-black">Buying</h3>
+                <p className="mt-1.5 text-sm font-semibold text-black">No purchases yet</p>
+              </div>
+            </Link>
+
+            <Link
+              to="/staff"
+              className="group rounded-2xl border border-sky-100 bg-sky-50 p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-sky-100 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            >
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-black shadow-sm ring-1 ring-sky-100">
+                <StaffOverviewIcon />
+              </span>
+              <div className="mt-5">
+                <h3 className="text-lg font-bold text-black">Staff</h3>
+                <p className="mt-1.5 text-sm font-semibold text-black" aria-live="polite">
+                  {summaryCounts ? `${summaryCounts.staff} staff members` : 'Loading staff...'}
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/stock"
+              className="group rounded-2xl border border-blue-100 bg-blue-50 p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-100 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            >
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-black shadow-sm ring-1 ring-blue-100">
+                <StockOverviewIcon />
+              </span>
+              <div className="mt-5">
+                <h3 className="text-lg font-bold text-black">Stock</h3>
+                <p className="mt-1.5 text-sm font-semibold text-black" aria-live="polite">
+                  {summaryCounts ? `${summaryCounts.stock} stock items` : 'Loading stock...'}
+                </p>
               </div>
             </Link>
           </div>
