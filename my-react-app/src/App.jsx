@@ -83,7 +83,7 @@ function Login({ onLogin }) {
         className="w-full max-w-xl rounded-xl bg-sky-600 p-10 shadow-lg sm:p-12"
         style={{ fontFamily: 'Roboto, sans-serif' }}
       >
-        <h1 className="mb-8 text-center text-4xl font-bold text-white">Welcome to BluePearl</h1>
+        <h1 className="mb-8 text-center text-4xl font-bold text-white">Welcome to KG Company</h1>
 
         <div className="mb-6 flex flex-col gap-2">
           <label htmlFor="email" className="text-base font-medium text-white">Email:</label>
