@@ -12,6 +12,7 @@ const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret) {
   throw new Error('JWT_SECRET environment variable is not set.');
 }
+const jwtTokenVersion = process.env.JWT_TOKEN_VERSION || '2';
 
 
 
@@ -255,6 +256,9 @@ const authHeader = req.headers.authorization;
 
   try {
    const payload = jwt.verify(token, jwtSecret);
+   if (payload.tokenVersion !== jwtTokenVersion) {
+     return res.status(401).json({ message: 'Not authenticated' });
+   }
    const { rows } = await pool.query(
       'SELECT id, first_name, last_name, email, avatar_url FROM users WHERE id = $1',
       [payload.userId]
@@ -298,7 +302,11 @@ app.post('/api/login', async (req, res) => {
       });
     }
 
-    const token = jwt.sign({ userId: foundUser.id }, jwtSecret, { expiresIn: '24h' });
+    const token = jwt.sign(
+      { userId: foundUser.id, tokenVersion: jwtTokenVersion },
+      jwtSecret,
+      { expiresIn: '1h' }
+    );
 
     return res.json({
       success: true,

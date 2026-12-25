@@ -152,6 +152,11 @@ function App() {
     setAuthStatus('unauthenticated');
   }, []);
 
+  useEffect(() => {
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
+  }, [handleUnauthorized]);
+
   const handleSessionError = useCallback((requestError) => {
     if (requestError.response?.status === 401) {
       handleUnauthorized();

@@ -12,4 +12,17 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const authorization = error.config?.headers?.Authorization
+      ?? error.config?.headers?.get?.('Authorization');
+    if (error.response?.status === 401 && authorization?.startsWith('Bearer ')) {
+      localStorage.removeItem('token');
+      window.dispatchEvent(new Event('auth:unauthorized'));
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default api;
