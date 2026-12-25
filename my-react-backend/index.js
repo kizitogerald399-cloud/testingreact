@@ -187,6 +187,12 @@ function validateStockItemInput(body) {
   };
 }
 
+function isValidStockItemId(id) {
+  const numericId = /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id));
+  const uuidId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id);
+  return numericId || uuidId;
+}
+
 
 
 // Registration is separate from the authenticated session lifecycle.
@@ -566,7 +572,7 @@ app.post('/api/stock', requireAuth, async (req, res) => {
 
 app.put('/api/stock/:id', requireAuth, async (req, res) => {
   const itemId = req.params.id;
-  if (!/^[1-9]\d*$/.test(itemId) || !Number.isSafeInteger(Number(itemId))) {
+  if (!isValidStockItemId(itemId)) {
     return res.status(400).json({ success: false, message: 'Invalid stock item ID.' });
   }
 
