@@ -6,6 +6,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const { createClient } = require('@supabase/supabase-js');
+const { Resend } = require('resend');
 const { pool } = require('./db');
 
 const jwtSecret = process.env.JWT_SECRET;
@@ -322,6 +323,157 @@ app.post('/api/login', async (req, res) => {
     });
   }
 });
+
+const passwordResetResponse = {
+  message: 'If an account with that email exists, a reset link has been sent.',
+};
+
+app.post('/api/auth/forgot-password', async (req, res) => {
+  let client;
+  let transactionStarted = false;
+
+  try {
+    const email = typeof req.body?.email === 'string'
+      ? req.body.email.trim().toLowerCase()
+      : '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(200).json(passwordResetResponse);
+    }
+
+    client = await pool.connect();
+    await client.query('BEGIN');
+    transactionStarted = true;
+    const { rows } = await client.query(
+      'SELECT id, email FROM public.users WHERE email = $1 FOR UPDATE',
+      [email]
+    );
+    const user = rows[0];
+    if (!user) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+      return res.status(200).json(passwordResetResponse);
+    }
+
+    const frontendUrl = process.env.FRONTEND_URL?.replace(/\/+$/, '');
+    const emailFrom = process.env.EMAIL_FROM;
+    if (!frontendUrl || !emailFrom || !process.env.RESEND_API_KEY) {
+      throw new Error('Password reset email configuration is incomplete.');
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    await client.query(
+      'UPDATE public.password_reset_tokens SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL',
+      [user.id]
+    );
+    await client.query(
+      `INSERT INTO public.password_reset_tokens (user_id, token_hash, expires_at)
+       VALUES ($1, $2, NOW() + INTERVAL '30 minutes')`,
+      [user.id, tokenHash]
+    );
+    await client.query('COMMIT');
+    transactionStarted = false;
+
+    const resetUrl = `${frontendUrl}/reset-password?token=${rawToken}`;
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const { error } = await resend.emails.send({
+      from: emailFrom,
+      to: user.email,
+      subject: 'Reset your password',
+      html: `<p>We received a request to reset your password.</p>
+        <p><a href="${resetUrl}">Reset your password</a></p>
+        <p>This link expires in 30 minutes. If you did not request this, you can ignore this email.</p>`,
+    });
+    if (error) throw error;
+
+    return res.status(200).json(passwordResetResponse);
+  } catch {
+    if (transactionStarted) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        console.error('Unable to roll back forgot-password transaction.');
+      }
+    }
+    console.error('Unable to process password reset request:', {
+      name: error instanceof Error ? error.name : 'UnknownError',
+      code: error?.code,
+    });
+    return res.status(200).json(passwordResetResponse);
+  } finally {
+    client?.release();
+  }
+});
+
+app.post('/api/auth/reset-password', async (req, res) => {
+  const { token, password } = req.body ?? {};
+  if (
+    typeof token !== 'string' ||
+    !token.trim() ||
+    typeof password !== 'string' ||
+    password.length < 8
+  ) {
+    return res.status(400).json({ message: 'Token and a password of at least 8 characters are required.' });
+  }
+
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  let client;
+  let transactionStarted = false;
+
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    transactionStarted = true;
+
+    const { rows } = await client.query(
+      `SELECT id, user_id
+       FROM public.password_reset_tokens
+       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
+       FOR UPDATE`,
+      [tokenHash]
+    );
+    const resetToken = rows[0];
+    if (!resetToken) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+      return res.status(400).json({ message: 'Invalid or expired reset link.' });
+    }
+
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+    const userUpdate = await client.query(
+      'UPDATE public.users SET password_hash = $1 WHERE id = $2',
+      [passwordHash, resetToken.user_id]
+    );
+    if (userUpdate.rowCount !== 1) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+      return res.status(400).json({ message: 'Invalid or expired reset link.' });
+    }
+
+    await client.query(
+      'UPDATE public.password_reset_tokens SET used_at = NOW() WHERE id = $1',
+      [resetToken.id]
+    );
+    await client.query('COMMIT');
+    transactionStarted = false;
+
+    return res.status(200).json({ message: 'Password updated. You can now sign in.' });
+  } catch (error) {
+    if (transactionStarted) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Unable to roll back password reset transaction:', rollbackError);
+      }
+    }
+    console.error('Unable to reset password:', error);
+    return res.status(500).json({ message: 'Unable to reset password. Please try again.' });
+  } finally {
+    client?.release();
+  }
+});
+
 // session endpoints for authenticated users.
 app.get('/api/session', requireAuth, (req, res) => {
   res.json({ user: toPublicUser(req.authenticatedUser) });

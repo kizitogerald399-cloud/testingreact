@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import api from './api';
+import { ForgotPassword, ResetPassword } from './auth';
 import Register from './assets/register';
 import { DashboardLayout, EmptyModulePage, Welcome } from './dashboard';
 import ProfilePage from './profile';
@@ -123,7 +124,7 @@ function Login({ onLogin }) {
         </div>
 
         <div className="mb-8 flex items-center justify-between gap-3 text-base text-white">
-          <button type="button" className="transition hover:underline">Forgot password</button>
+          <Link to="/forgot-password" className="transition hover:underline">Forgot password?</Link>
           <Link to="/register" className="transition hover:underline">Create new account</Link>
         </div>
         {error && <p role="alert" className="mb-4 text-center text-red-100">{error}</p>}
@@ -203,7 +204,7 @@ function App() {
   }, [handleSessionError]);
 
   if (authStatus === 'loading') {
-    return <p role="status">Checking your session...</p>;
+    return <p role="status">Checking your session....</p>;
   }
 
   if (authStatus === 'error') {
@@ -236,6 +237,8 @@ function App() {
           </GuestOnly>
         )}
       />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route
         element={(
           <RequireAuth authStatus={authStatus}>
