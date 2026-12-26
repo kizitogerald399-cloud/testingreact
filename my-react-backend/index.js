@@ -369,7 +369,7 @@ app.post('/api/auth/forgot-password', async (req, res) => {
     );
     await client.query(
       `INSERT INTO public.password_reset_tokens (user_id, token_hash, expires_at)
-       VALUES ($1, $2, NOW() + INTERVAL '30 minutes')`,
+       VALUES ($1, $2, NOW() + INTERVAL '5 minutes')`,
       [user.id, tokenHash]
     );
     await client.query('COMMIT');
@@ -383,7 +383,7 @@ app.post('/api/auth/forgot-password', async (req, res) => {
       subject: 'Reset your password',
       html: `<p>We received a request to reset your password.</p>
         <p><a href="${resetUrl}">Reset your password</a></p>
-        <p>This link expires in 30 minutes. If you did not request this, you can ignore this email.</p>`,
+        <p>This link expires in 5 minutes. If you did not request this, you can ignore this email.</p>`,
     });
     if (error) throw error;
 
