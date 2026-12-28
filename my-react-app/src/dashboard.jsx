@@ -311,12 +311,35 @@ function StockOverviewIcon() {
   );
 }
 
+function getGreeting(timeZone) {
+  const hour = Number(new Intl.DateTimeFormat('en', {
+    hour: '2-digit',
+    hourCycle: 'h23',
+    timeZone,
+  }).format(new Date()));
+
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  if (hour >= 12 && hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export function Welcome({ user, onLogout }) {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [summaryCounts, setSummaryCounts] = useState(null);
   const [summaryError, setSummaryError] = useState('');
+  const timeZone = user?.timeZone || user?.timezone || 'Africa/Kampala';
+  const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim();
+  const [greeting, setGreeting] = useState(() => getGreeting(timeZone));
+
+  useEffect(() => {
+    const updateGreeting = () => setGreeting(getGreeting(timeZone));
+    updateGreeting();
+    const intervalId = setInterval(updateGreeting, 60_000);
+
+    return () => clearInterval(intervalId);
+  }, [timeZone]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -373,7 +396,7 @@ export function Welcome({ user, onLogout }) {
           <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-2xl">
               <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-                Welcome, {user.firstName} {user.lastName}!
+                {greeting}, {fullName || 'there'}!
               </h1>
             </div>
             <button
