@@ -1,0 +1,88 @@
+const staffColumns = [
+  {
+    key: 'id',
+    label: 'ID',
+    exportable: true,
+    importable: false,
+    required: false,
+    width: 14,
+    aliases: [],
+  },
+  {
+    key: 'full_name',
+    label: 'Full name',
+    exportable: true,
+    importable: true,
+    required: true,
+    width: 28,
+    aliases: ['fullName', 'name'],
+  },
+  {
+    key: 'email',
+    label: 'Email',
+    exportable: true,
+    importable: true,
+    required: true,
+    width: 32,
+    aliases: ['email_address', 'e-mail'],
+  },
+  {
+    key: 'phone_number',
+    label: 'Phone number',
+    exportable: true,
+    importable: true,
+    required: true,
+    width: 22,
+    aliases: ['phone', 'telephone', 'mobile'],
+  },
+  {
+    key: 'role',
+    label: 'Role',
+    exportable: true,
+    importable: true,
+    required: true,
+    width: 20,
+    aliases: ['position', 'job_title'],
+  },
+  {
+    key: 'address',
+    label: 'Address',
+    exportable: true,
+    importable: true,
+    required: false,
+    width: 36,
+    aliases: ['street_address'],
+  },
+  {
+    key: 'gender',
+    label: 'Gender',
+    exportable: true,
+    importable: true,
+    required: false,
+    width: 18,
+    aliases: [],
+  },
+  {
+    key: 'date_of_birth',
+    label: 'Date of birth',
+    exportable: true,
+    importable: true,
+    required: true,
+    width: 20,
+    aliases: ['dateOfBirth', 'dob', 'birth_date'],
+  },
+  {
+    key: 'created_at',
+    label: 'Created at',
+    exportable: true,
+    importable: false,
+    required: false,
+    width: 24,
+    aliases: ['created', 'creation_date'],
+  },
+];
+
+const staffColumnByKey = new Map(staffColumns.map((column) => [column.key, column]));
+const staffSqlColumns = staffColumns.map((column) => column.key).join(', ');
+
+module.exports = { staffColumns, staffColumnByKey, staffSqlColumns };

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import api from './api';
+import { StockExportModal, StockImportModal } from './stockTransfer';
+import ActionMenuButton from './ActionMenuButton';
 
 const initialForm = {
   name: '',
@@ -53,6 +55,7 @@ function StockItemForm({ item, onClose, onSaved, onUnauthorized }) {
       serial_number: item.serial_number || '',
       quantity: String(item.quantity ?? ''),
       category: item.category || '',
+    
       unit_price: item.unit_price === null || item.unit_price === undefined
         ? ''
         : String(item.unit_price),
@@ -280,9 +283,9 @@ function StockItemDetails({ item, onClose, onEdit }) {
     ['Serial number', item.serial_number],
     ['Quantity', item.quantity],
     ['Category', item.category],
+    ['Location', item.location],
     ['Unit price', formatPrice(item.unit_price)],
     ['Supplier', item.supplier],
-    ['Location', item.location],
     ['Date added', formatDate(item.created_at)],
     ['Notes', item.notes],
   ];
@@ -353,12 +356,18 @@ function LoadingState() {
 export default function StockPage({ onUnauthorized }) {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [listError, setListError] = useState('');
   const [success, setSuccess] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [detailsItem, setDetailsItem] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
+  const [isExportOpen, setIsExportOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [exportFormat, setExportFormat] = useState('csv');
+  const [importFormat, setImportFormat] = useState('csv');
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
     let isCurrentRequest = true;
@@ -367,7 +376,10 @@ export default function StockPage({ onUnauthorized }) {
       setListError('');
       try {
         const { data } = await api.get('/api/stock', {
-          params: search.trim() ? { search: search.trim() } : {},
+          params: {
+            ...(search.trim() ? { search: search.trim() } : {}),
+            ...(category.trim() ? { category: category.trim() } : {}),
+          },
         });
         if (isCurrentRequest) setItems(data.items);
       } catch (requestError) {
@@ -380,13 +392,13 @@ export default function StockPage({ onUnauthorized }) {
       } finally {
         if (isCurrentRequest) setIsLoading(false);
       }
-    }, search ? 250 : 0);
+    }, search || category ? 250 : 0);
 
     return () => {
       isCurrentRequest = false;
       clearTimeout(timeout);
     };
-  }, [search, onUnauthorized]);
+  }, [search, category, onUnauthorized, refreshVersion]);
 
   const openForm = () => {
     setSuccess('');
@@ -402,16 +414,19 @@ export default function StockPage({ onUnauthorized }) {
 
   const handleSaved = (item, wasEditing) => {
     const query = search.trim().toLocaleLowerCase();
+    const categoryQuery = category.trim().toLocaleLowerCase();
     setItems((currentItems) => {
       const matchesSearch = !query || searchFields.some((field) => (
         String(item[field] || '').toLocaleLowerCase().includes(query)
       ));
+      const matchesCategory = !categoryQuery
+        || String(item.category || '').toLocaleLowerCase().includes(categoryQuery);
       if (wasEditing) {
-        return matchesSearch
+        return matchesSearch && matchesCategory
           ? currentItems.map((current) => current.id === item.id ? item : current)
           : currentItems.filter((current) => current.id !== item.id);
       }
-      if (!matchesSearch) return currentItems;
+      if (!matchesSearch || !matchesCategory) return currentItems;
       return [item, ...currentItems.filter((current) => current.id !== item.id)];
     });
     setIsFormOpen(false);
@@ -419,6 +434,8 @@ export default function StockPage({ onUnauthorized }) {
     setSelectedItem(null);
     setSuccess(wasEditing ? 'Stock item updated successfully.' : 'Stock item added successfully.');
   };
+
+  const hasActiveFilters = Boolean(search.trim() || category.trim());
 
   return (
     <main className="min-h-screen bg-[#f1f4f9] px-5 py-8 sm:px-10 max-[640px]:pt-[76px]">
@@ -428,13 +445,29 @@ export default function StockPage({ onUnauthorized }) {
             <h1 className="text-3xl font-bold text-[#243247]">Stock</h1>
             <p className="mt-1 text-[#718096]">Manage and track your inventory.</p>
           </div>
-          <button
-            type="button"
-            onClick={openForm}
-            className="rounded-md bg-blue-900 px-5 py-3 font-semibold text-white hover:bg-blue-800"
-          >
-            Add item
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <ActionMenuButton
+              label="Export"
+              onSelect={(format) => {
+                setExportFormat(format);
+                setIsExportOpen(true);
+              }}
+            />
+            <ActionMenuButton
+              label="Import"
+              onSelect={(format) => {
+                setImportFormat(format);
+                setIsImportOpen(true);
+              }}
+            />
+            <button
+              type="button"
+              onClick={openForm}
+              className="rounded-md bg-blue-900 px-5 py-3 font-semibold text-white hover:bg-blue-800"
+            >
+              Add item
+            </button>
+          </div>
         </div>
 
         {success && (
@@ -450,14 +483,25 @@ export default function StockPage({ onUnauthorized }) {
 
         <section className="mb-5 rounded-xl border border-[#e3e8f0] bg-white p-4 shadow-sm">
           <label htmlFor="stock-search" className="sr-only">Search stock</label>
-          <input
-            id="stock-search"
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search name, serial number, supplier, or location"
-            className="w-full rounded-md border border-[#cbd5e1] px-4 py-3 text-[#243247] outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-          />
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_16rem]">
+            <input
+              id="stock-search"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search name, serial number, supplier, or location"
+              className="w-full rounded-md border border-[#cbd5e1] px-4 py-3 text-[#243247] outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            />
+            <label htmlFor="stock-category-filter" className="sr-only">Filter by category</label>
+            <input
+              id="stock-category-filter"
+              type="search"
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+              placeholder="Filter by category"
+              className="w-full rounded-md border border-[#cbd5e1] px-4 py-3 text-[#243247] outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
         </section>
 
         {isLoading ? (
@@ -465,14 +509,14 @@ export default function StockPage({ onUnauthorized }) {
         ) : items.length === 0 && !listError ? (
           <section className="rounded-2xl border border-dashed border-[#cbd5e1] bg-white px-6 py-14 text-center shadow-sm">
             <h2 className="text-xl font-semibold text-[#243247]">
-              {search.trim() ? 'No items match your search' : 'No items in stock yet'}
+              {hasActiveFilters ? 'No items match your filters' : 'No items in stock yet'}
             </h2>
             <p className="mx-auto mt-2 max-w-md text-[#718096]">
-              {search.trim()
-                ? 'Try a different name, serial number, supplier, or location.'
+              {hasActiveFilters
+                ? 'Try changing your search or category filter.'
                 : 'Add your first item to start tracking inventory.'}
             </p>
-            {!search.trim() && (
+            {!hasActiveFilters && (
               <button
                 type="button"
                 onClick={openForm}
@@ -555,6 +599,26 @@ export default function StockPage({ onUnauthorized }) {
             setSelectedItem(item);
             setIsFormOpen(true);
           }}
+        />
+      )}
+      {isExportOpen && (
+        <StockExportModal
+          search={search}
+          category={category}
+          initialFormat={exportFormat}
+          onClose={() => setIsExportOpen(false)}
+          onUnauthorized={onUnauthorized}
+        />
+      )}
+      {isImportOpen && (
+        <StockImportModal
+          format={importFormat}
+          onClose={() => setIsImportOpen(false)}
+          onImported={() => {
+            setRefreshVersion((version) => version + 1);
+            setSuccess('Stock import completed.');
+          }}
+          onUnauthorized={onUnauthorized}
         />
       )}
     </main>

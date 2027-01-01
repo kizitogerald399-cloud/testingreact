@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import api from './api';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { StaffExportModal, StaffImportModal } from './staffTransfer';
+import ActionMenuButton from './ActionMenuButton';
 
 const initialForm = {
   fullName: '',
@@ -116,7 +118,7 @@ function StaffForm({ mode, staffMember, onSaved, onCancel }) {
             <h2 id="staff-panel-title" className="text-xl font-semibold text-[#243247]">
               {mode === 'edit' ? 'Edit staff' : 'Add staff'}
             </h2>
-            <p className="mt-1 text-sm text-[#64748b]">A person who works for Blue Pearls.</p>
+            <p className="mt-1 text-sm text-[#64748b]">A person who works for KG Company.</p>
           </div>
           <button
             type="button"
@@ -138,7 +140,7 @@ function StaffForm({ mode, staffMember, onSaved, onCancel }) {
           </button>
         </div>
         <p className="mt-6 text-xs text-[#64748b]">
-          <span className="font-semibold text-red-600">*</span> Required. Fields marked Optional can be left empty.
+          <span className="font-semibold text-red-600">*</span> Required.
         </p>
       </header>
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
@@ -226,7 +228,7 @@ function StaffForm({ mode, staffMember, onSaved, onCancel }) {
             <option value="Female">Female</option>
             <option value="Male">Male</option>
             <option value="Other">Other</option>
-            <option value="Prefer not to say">Prefer not to say</option>
+            
           </select>
         </div>
         <div>
@@ -307,13 +309,28 @@ export function StaffPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [panelMode, setPanelMode] = useState(null);
+  const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
+  const [isExportOpen, setIsExportOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [exportFormat, setExportFormat] = useState('csv');
+  const [importFormat, setImportFormat] = useState('csv');
+  const [reloadVersion, setReloadVersion] = useState(0);
 
   useEffect(() => {
     let isCurrent = true;
 
-    api.get('/api/staff')
+    api.get('/api/staff', {
+      params: {
+        ...(search.trim() ? { search: search.trim() } : {}),
+        ...(roleFilter.trim() ? { role: roleFilter.trim() } : {}),
+      },
+    })
       .then(({ data }) => {
-        if (isCurrent) setStaff(data.staff);
+        if (isCurrent) {
+          setStaff(data.staff);
+          setError('');
+        }
       })
       .catch((requestError) => {
         if (isCurrent) {
@@ -330,14 +347,25 @@ export function StaffPage() {
     return () => {
       isCurrent = false;
     };
-  }, []);
+  }, [search, roleFilter, reloadVersion]);
 
   const closePanel = () => {
     setPanelMode(null);
   };
 
   const handleSaved = (staffMember) => {
+    const searchValue = search.trim().toLocaleLowerCase();
+    const roleValue = roleFilter.trim().toLocaleLowerCase();
+    const matchesSearch = !searchValue || [
+      staffMember.fullName,
+      staffMember.email,
+      staffMember.phoneNumber,
+      staffMember.role,
+    ].some((value) => String(value || '').toLocaleLowerCase().includes(searchValue));
+    const matchesRole = !roleValue
+      || String(staffMember.role || '').toLocaleLowerCase().includes(roleValue);
     setStaff((currentStaff) => {
+      if (!matchesSearch || !matchesRole) return currentStaff;
       const exists = currentStaff.some((member) => member.id === staffMember.id);
       return exists
         ? currentStaff.map((member) => member.id === staffMember.id ? staffMember : member)
@@ -350,29 +378,74 @@ export function StaffPage() {
   return (
     <main className="min-h-screen bg-[#f1f4f9] px-5 py-8 sm:px-10 max-[640px]:pt-[76px]">
       <div className="mx-auto max-w-6xl">
-        <header className="flex items-center justify-between gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-[#243247]">Staff</h1>
-            <p className="mt-1 text-sm text-[#64748b]">Manage your staff members and their details.</p>
+            <p className="mt-1 text-sm text-[#64748b]">Manage your staff members.</p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setError('');
-              setPanelMode('create');
-            }}
-            className="shrink-0 rounded-md bg-blue-700 px-5 py-2.5 font-medium text-white hover:bg-blue-800"
-          >
-            Add staff
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <ActionMenuButton
+              label="Export"
+              onSelect={(format) => {
+                setExportFormat(format);
+                setIsExportOpen(true);
+              }}
+            />
+            <ActionMenuButton
+              label="Import"
+              onSelect={(format) => {
+                setImportFormat(format);
+                setIsImportOpen(true);
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setError('');
+                setPanelMode('create');
+              }}
+              className="shrink-0 rounded-md bg-blue-700 px-5 py-2.5 font-medium text-white hover:bg-blue-800"
+            >
+              Add staff
+            </button>
+          </div>
         </header>
+
+        <section className="mt-6 grid gap-3 rounded-xl border border-[#e3e8f0] bg-white p-4 shadow-sm sm:grid-cols-2">
+          <label>
+            <span className="sr-only">Search staff</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => {
+                setIsLoading(true);
+                setSearch(event.target.value);
+              }}
+              placeholder="Search name, email, phone, or role"
+              className="w-full rounded-md border border-[#cbd5e1] px-4 py-3 text-[#243247] outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            />
+          </label>
+          <label>
+            <span className="sr-only">Filter by role</span>
+            <input
+              type="search"
+              value={roleFilter}
+              onChange={(event) => {
+                setIsLoading(true);
+                setRoleFilter(event.target.value);
+              }}
+              placeholder="Filter by role"
+              className="w-full rounded-md border border-[#cbd5e1] px-4 py-3 text-[#243247] outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            />
+          </label>
+        </section>
 
         {error && <p role="alert" className="mt-6 text-red-700">{error}</p>}
         {isLoading ? (
           <p role="status" className="mt-8 text-[#64748b]">Loading staff...</p>
         ) : error ? null : staff.length === 0 ? (
           <p className="mt-8 rounded-xl border border-dashed border-[#cbd4e1] bg-white p-8 text-center text-[#64748b]">
-            No staff
+            {search.trim() || roleFilter.trim() ? 'No staff match these filters.' : 'No staff'}
           </p>
         ) : (
           <div className="mt-8 overflow-x-auto rounded-xl border border-[#e3e8f0] bg-white shadow-sm">
@@ -382,6 +455,8 @@ export function StaffPage() {
                   <th scope="col" className="px-5 py-4 font-semibold">#</th>
                   <th scope="col" className="px-5 py-4 font-semibold">Full name</th>
                   <th scope="col" className="px-5 py-4 font-semibold">Gender</th>
+                  <th scope="col" className="px-5 py-4 font-semibold">Phone number</th>
+                  <th scope="col" className="px-5 py-4 font-semibold">Email</th>
                   <th scope="col" className="px-5 py-4 font-semibold">Role</th>
                 </tr>
               </thead>
@@ -393,13 +468,15 @@ export function StaffPage() {
                       <button
                         type="button"
                         onClick={() => navigate(`/staff/${encodeURIComponent(member.id)}`)}
-                        className="text-left text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                        className="text-left text-blue-700 hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                       >
                         {member.fullName}
                       </button>
                     </td>
                     <td className="px-5 py-4">{member.gender || '—'}</td>
-                    <td className="px-5 py-4">{member.role}</td>
+                    <td className="px-5 py-4">{member.phoneNumber || '—'}</td>
+                    <td className="px-5 py-4">{member.email || '—'}</td>
+                    <td className="px-5 py-4">{member.role || '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -431,6 +508,24 @@ export function StaffPage() {
             />
           </section>
         </>
+      )}
+      {isExportOpen && (
+        <StaffExportModal
+          search={search}
+          role={roleFilter}
+          initialFormat={exportFormat}
+          onClose={() => setIsExportOpen(false)}
+        />
+      )}
+      {isImportOpen && (
+        <StaffImportModal
+          format={importFormat}
+          onClose={() => setIsImportOpen(false)}
+          onImported={() => {
+            setIsLoading(true);
+            setReloadVersion((version) => version + 1);
+          }}
+        />
       )}
     </main>
   );
